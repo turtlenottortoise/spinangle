@@ -334,6 +334,15 @@ instances; no training evidence that the floor matters** (the handoff's paired r
   nonlinearities, ℓ2→ℓ2 for rotation-invariant consumers); (2) log radial fractions, gradient
   row-norm spread, effective gradient rank on real nGPT checkpoints.
 
+## B8. Weight-tied world-model optimization: horizons + the lost weight-norm schedule — `HORIZON_OPTIM_NOTES.md`
+
+CPU toy (spherical student `normalize(W h)`, K=16 rollout). **Killed:** horizon-balanced updates
+(per-horizon gradients are ~orthogonal; no gain). **Kept:** (1) curvature of L_k ∝ k²; Adam on the uniform
+K-loss is LR-fragile, `w_k ∝ 1/k²` makes it flat over 30× LR. (2) Muon's LR-robustness is weight norm's
+implicit angular schedule (‖W‖ ∝ lr ⇒ angular step lr-independent); nGPT-style retraction removes it, and
+transplanting the measured schedule into a retracted run restores it exactly (within 3%). No final-accuracy
+gain shown. Pre-registered GPU predictions in the note.
+
 ## C. Tomorrow's real-scale queue
 
 1. Static SSL small-real test (their currency, one L4/A100 session): READY —
