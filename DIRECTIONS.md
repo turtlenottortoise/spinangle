@@ -317,6 +317,23 @@ standalone paper, useful as a section):
   early-training ramp (λ starts 0) vs a large fixed w distorting warmup at
   real scale — toy shows no difference; GPU could.
 
+## B7. Optimizer geometry: YHO (arXiv:2612.12284) × nGPT angular steps — `YHO_NGPT_THEORY.md`
+
+Theory and CPU checks (`scripts/cpu_yho_tangent.py`, T1–T11). Status: **derived and verified on synthetic
+instances; no training evidence that the floor matters** (the handoff's paired runs say it may not).
+- Mechanism: YHO Thm 1 = Lyapunov solve; tangency → projected Lyapunov `L_W`, which can
+  lose inverse-positivity. Closed form `P_W(YG)/‖·‖` is optimal whenever `L_W(Y)=T` has PSD `Y`.
+- Tall-layer floor failures are an artefact of YHO Def. 1 (discontinuous all-axis floor); on
+  identifiable axes projected Muon goes 100% → 0% failures.
+- Equal angles are free at the optimum unless the dual degenerates (small **gradient rank**);
+  the 2×2 obstruction is that degenerate case. Naive steps are the problem: projected Muon keeps
+  29–53%, equal-angle tangent SGD 0–17% of YHO's floor.
+- Projected Muon: floor = 1 − ε, `ε ≤ max|⟨polar(G)ᵢ,wᵢ⟩|·‖W‖₂·√(σ₁/σ_r)` (Spearman 0.986);
+  square layers worst (MP hard edge).
+- Next: (1) privileged-output-basis hypothesis (ℓ2→ℓ∞ for layers feeding elementwise
+  nonlinearities, ℓ2→ℓ2 for rotation-invariant consumers); (2) log radial fractions, gradient
+  row-norm spread, effective gradient rank on real nGPT checkpoints.
+
 ## C. Tomorrow's real-scale queue
 
 1. Static SSL small-real test (their currency, one L4/A100 session): READY —
