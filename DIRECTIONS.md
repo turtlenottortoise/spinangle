@@ -343,6 +343,14 @@ implicit angular schedule (‖W‖ ∝ lr ⇒ angular step lr-independent); nGPT
 transplanting the measured schedule into a retracted run restores it exactly (within 3%). No final-accuracy
 gain shown. Pre-registered GPU predictions in the note.
 
+## B9. Geodesic-secant angular step (LR-free, horizon-free) — `GEOSECANT_NOTES.md`
+
+θ = S/C on the weight sphere. Unbiased slope from a half-batch split, plus a common-random-numbers curvature
+probe every 5 steps (about 10% extra compute). The naive secant failed, as derived: its SNR falls as θ². Paired 10 seeds:
+beats the free weight-norm run in 39/40 seeds at step 2000 (−1.2% to −11%). **But** tuned linear-decay-to-zero
+(which knows T) ties it at the end (geo is +0.15% to +0.5% worse), so the end-of-run gain is annealing. Surviving claim: anytime,
+with no LR and no horizon; within 0.2–13% of the LDZ final value by step 500. Next: Schedule-Free/Prodigy baselines, cold start, multi-layer, GPU.
+
 ## C. Tomorrow's real-scale queue
 
 1. Static SSL small-real test (their currency, one L4/A100 session): READY —
