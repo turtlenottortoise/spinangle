@@ -3,6 +3,9 @@ retracted Muon + linear decay to zero (tuned peak, knows T), free Muon, Adam (tu
 Models: single-matrix and 3-layer normalized MLP world models (weight-tied rollout), regimes c=1, 2.5.
 Paired seeds (identical teachers, data streams, test sets across methods).
 Anytime score = mean over checkpoints {100,250,500,1000,2000} of log(test loss)."""
+import os
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")  # 4 workers x multithreaded BLAS oversubscribes: 11x slower
 import json, sys, time, itertools
 from pathlib import Path
 from multiprocessing import Pool
@@ -49,11 +52,12 @@ def run(job):
 
 
 CONFIGS = ([("geo", {})] + [("prodigy", {}), ("prodigy", dict(decay=True))]
-           + [("sf", dict(base="adam", lr=l)) for l in (1e-3, 3e-3, 1e-2, 3e-2)]
-           + [("sf", dict(base="muon", lr=l)) for l in (0.003, 0.01, 0.03, 0.1)]
+           + [("sf", dict(base="adam", lr=l)) for l in (1e-3, 3e-3, 1e-2, 3e-2, 0.1)]
+           + [("sf", dict(base="muon", lr=l)) for l in (0.003, 0.01, 0.03, 0.1, 0.3)]
            + [("muon_ldz", dict(lr=l)) for l in (0.01, 0.03, 0.1)]
-           + [("muon_free", dict(lr=l)) for l in (0.1, 0.3)]
-           + [("adam", dict(lr=l)) for l in (1e-3, 3e-3, 1e-2)])
+           + [("muon_free", dict(lr=l)) for l in (0.1, 0.3, 1.0)]
+           + [("adam", dict(lr=l)) for l in (1e-3, 3e-3, 1e-2, 3e-2)]
+           + [("sf_sphere", dict(lr=l)) for l in (0.003, 0.01, 0.03, 0.1, 0.3)])
 
 
 def family(o, kw):
@@ -64,11 +68,24 @@ def family(o, kw):
     return o
 
 
+def key(job):
+    m, c, s, o, kw = job
+    return json.dumps([m, c, s, o, kw], sort_keys=True)
+
+
 if __name__ == "__main__":
     NS = int(sys.argv[1]) if len(sys.argv) > 1 else 6
+    out = ROOT / "results" / "cpu_lrfree_bench_raw.jsonl"   # one run per line, appended as runs finish (resumable)
+    done = set()
+    if out.exists():
+        done = {key(json.loads(l)["job"]) for l in open(out) if l.strip()}
     jobs = [(m, c, s, o, kw) for m in ("single", "mlp") for c in (1.0, 2.5) for s in range(NS) for o, kw in CONFIGS]
+    jobs = [j for j in jobs if key(list(j)) not in done]
+    print(f"{len(done)} done, {len(jobs)} to run", flush=True)
     t0 = time.time()
-    with Pool(4) as pool:
-        res = pool.map(run, jobs, chunksize=1)
+    with Pool(4) as pool, open(out, "a") as f:
+        for i, r in enumerate(pool.imap_unordered(run, jobs, chunksize=1)):
+            f.write(json.dumps(r) + "\n"); f.flush()
+            if i % 20 == 0:
+                print(f"{i+1}/{len(jobs)} {time.time()-t0:.0f}s", flush=True)
     print(f"{len(jobs)} runs in {time.time()-t0:.0f}s")
-    json.dump(res, open(ROOT / "results" / "cpu_lrfree_bench_raw.json", "w"))

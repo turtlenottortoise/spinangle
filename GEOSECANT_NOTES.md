@@ -105,3 +105,25 @@ deficit beyond 0.5% against LDZ.
 2. Fix the cold start: θ₀ from one probe (θ₀ = S/C measured at t = 0, with C via CRN).
 3. A 2–4 layer spherical MLP and the real gated-spherical predictor (GPU), with one θ per matrix.
    Pre-register: within 1% of tuned LDZ at the end, better at 25%/50% of the run, no learning-rate sweep.
+
+## 6. Update (15 Dec): Schedule-Free/Prodigy baselines and the multi-layer test, which is negative
+
+See `OPTIMIZER_MAP.md` §6 for the table. 896 paired runs: single matrix and 3-layer normalized MLP, c ∈ {1, 2.5}, 8 seeds.
+
+- **Single matrix.** Geo is competitive but not dominant. It is 3rd–5th on the anytime score; Euclidean SF-Muon (tuned) and free Muon beat it, it ties Prodigy+LDZ, and it
+  beats plain Prodigy, tuned Adam, SF-AdamW and retracted LDZ on the anytime score.
+- **3-layer MLP: geo is last.** It wins at most 1/8 paired seeds against any method and finishes at 1.8–1.9e-2, against 8–9e-4 for tuned LDZ and
+  3–5e-3 for Prodigy.
+- **Diagnosis** (`scripts/cpu_geo_diag.py`, plus a large-batch line scan at the plateau):
+  - The CRN curvature is accurate: ε = 1e-3 and 1e-2 agree.
+  - The Nesterov-momentum polar direction is barely a descent direction at the plateau, since the loss rises along it for every α.
+    So θ = max(S,0)/C ≈ 3e-4.
+  - LDZ uses the same direction at about 1e-2 rad and wins, because momentum's oscillating component cancels over steps.
+  - β = 0 or 0.5 is worse, and θ×4 or θ×16 diverges.
+
+  This is the short-horizon bias of greedy step sizes (Wu et al. 2018) acting through momentum. It was invisible on
+  the single matrix (§4 said "did not show up here"; it does on depth 3).
+- **Status: killed as an optimizer.** A rescue would need a multi-step criterion for θ (stability of the momentum
+  recursion, not a one-step minimum), which is a different method.
+- **What survived:** free, unretracted Muon on scale-invariant layers is nearly LR-free, at most 1.19× across a 10× grid,
+  because the angle → 1/√t independently of lr (auto-rate-tuning; Arora, Li & Lyu 2019). The practical next step is free Muon plus a late anneal.

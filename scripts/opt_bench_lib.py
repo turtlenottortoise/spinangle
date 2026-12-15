@@ -107,11 +107,11 @@ class Geo(Opt):
     """Geodesic secant: theta_l = EMA(S_l)/EMA(C_l); S from held-out half B, C by CRN probe on B."""
     retract = True
 
-    def __init__(self, P, T, beta=0.95, bs=0.9, every=5, probe=1e-2, grow=1.25, theta0=1e-3, tmax=0.3):
+    def __init__(self, P, T, beta=0.95, bs=0.9, every=5, probe=1e-2, grow=1.25, theta0=1e-3, tmax=0.3, mult=1.0):
         super().__init__(P, T)
         self.m = [np.zeros_like(W) for W in P]; self.th = [theta0] * len(P)
         self.eS = [None] * len(P); self.eC = [None] * len(P)
-        self.c = dict(beta=beta, bs=bs, every=every, probe=probe, grow=grow, tmax=tmax)
+        self.c = dict(beta=beta, bs=bs, every=every, probe=probe, grow=grow, tmax=tmax, mult=mult)
 
     def step(self, P, gfun, t):
         c = self.c; b = c["beta"]
@@ -131,7 +131,7 @@ class Geo(Opt):
             tgt = c["grow"] * th if (eC is None or eC <= 0) else max(self.eS[i], 0) / eC
             th = float(np.clip(np.clip(tgt, th / 2, th * c["grow"]), 1e-6, c["tmax"]))
             self.th[i] = th
-            out.append(W - th * R * u)
+            out.append(W - c["mult"] * th * R * u)  # mult>1: counter greedy short-horizon bias
         g = [(a + bb) / 2 for a, bb in zip(gA, gB)]
         self.m = [b * m + gg for m, gg in zip(self.m, g)]
         return self._retract(out)

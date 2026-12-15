@@ -349,7 +349,19 @@ gain shown. Pre-registered GPU predictions in the note.
 probe every 5 steps (about 10% extra compute). The naive secant failed, as derived: its SNR falls as θ². Paired 10 seeds:
 beats the free weight-norm run in 39/40 seeds at step 2000 (−1.2% to −11%). **But** tuned linear-decay-to-zero
 (which knows T) ties it at the end (geo is +0.15% to +0.5% worse), so the end-of-run gain is annealing. Surviving claim: anytime,
-with no LR and no horizon; within 0.2–13% of the LDZ final value by step 500. Next: Schedule-Free/Prodigy baselines, cold start, multi-layer, GPU.
+with no LR and no horizon; within 0.2–13% of the LDZ final value by step 500.
+**15 Dec: KILLED on the multi-layer test.** On a 3-layer MLP it is last against Prodigy, SF-AdamW/Muon and tuned LDZ (≤1/8 seeds; about 20× worse
+final). Cause: a greedy step on a momentum direction (short-horizon bias). The survivor is free Muon on scale-invariant layers, which is
+nearly LR-free (≤1.19× across 10× lr; known auto-rate-tuning). See `OPTIMIZER_MAP.md` §6.
+
+## B10. Optimizer design-space map — `OPTIMIZER_MAP.md`
+
+Axes: step geometry × constraint × step-size control × structure scope. The spectral/row step × normalized weights cell is crowded
+(Hyperball, Mano, MACRO, SSO, Stiefel family). Open cells:
+(1) data-metric/YHO × oblique (our tangent-YHO theorem);
+(3) time-tied transition geometry (conjugation + k² horizon curvature);
+(4) Ember/MuonIO × hypersphere token tables.
+Probed and closed: schedule-free on the sphere (no gain over Euclidean SF) and geo (fails at depth 3).
 
 ## C. Tomorrow's real-scale queue
 

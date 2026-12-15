@@ -9,10 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 ROOT = Path(__file__).resolve().parent.parent
 CK = ("100", "250", "500", "1000", "2000")
 
-res = json.load(open(ROOT / "results" / "cpu_lrfree_bench_raw.json"))
-p = ROOT / "results" / "cpu_sfsphere_probe_raw.json"
-if p.exists():
-    res += json.load(open(p))
+res = [json.loads(l) for l in open(ROOT / "results" / "cpu_lrfree_bench_raw.jsonl") if l.strip()]
 
 
 def fam(o, kw):
@@ -35,6 +32,8 @@ for r in res:
 
 out = {}
 for reg, d in sorted(tab.items()):
+    if "geo" not in d or len(d) < 20:
+        print(f"skip {reg}: incomplete"); continue
     seeds = sorted(next(iter(d.values())).keys())
     M = {l: np.array([d[l].get(s, np.full(5, np.nan)) for s in seeds]) for l in d}
     any_ = {l: np.where(np.isfinite(x).all(1), x.mean(1), np.inf) for l, x in M.items()}

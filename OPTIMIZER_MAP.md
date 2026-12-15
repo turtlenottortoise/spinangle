@@ -58,13 +58,14 @@ Muon" analysis is still a specific question: *when does projection preserve the 
 |---|---|---|---|---|---|
 | **unconstrained** | everything | SF-AdamW/SGD (Defazio), SF-NorMuon | D-Adapt, Prodigy, DoG, Distance-Free Muon (2601.19156) | — | LQA, vSGD-fd, ADLER, prob. LQA |
 | **scale-invariant, free** | Adam+BN | SF on BN nets (implicitly) | — | **Salimans & Kingma 2016** (the schedule is a_t ∝ 1/‖W_t‖²·lr) | — |
-| **sphere / oblique / Stiefel (retracted)** | nGPT, Hyperball, SSO, manifold Muon | **∅ → SphereSF (probe in §6)** | Riemannian DoG / rate-free (ICML-2024 line) | removed by retraction (our finding), restorable by transplant | **geo-secant (ours)**: near-empty, incremental (§6) |
+| **sphere / oblique / Stiefel (retracted)** | nGPT, Hyperball, SSO, manifold Muon | ∅ → SphereSF: probed, **no gain** (§6) | Riemannian DoG / rate-free (ICML-2024 line) | removed by retraction (our finding), restorable by transplant | geo-secant (ours): **fails on MLP** (§6) |
 
 The retracted row is the interesting one. **Retraction deletes the implicit weight-norm annealing**, as our horizon
 study measured: retraction kills Muon's LR robustness, and transplanting a_t restores it within 3%. So every
 retracted optimizer must get annealing from *somewhere else*. Today that "somewhere else" is a hand
-schedule (nGPT, Hyperball, SSO). The schedule-free and secant cells are the two principled alternatives,
-and both are empty or near-empty.
+schedule (nGPT, Hyperball, SSO). The schedule-free and secant cells are the two principled alternatives.
+Both were empty or near-empty, and **both failed when probed (§6)**. The best few-knob option we found is the
+opposite move: don't retract, and let the free weight norm do the annealing (auto-rate-tuning, known).
 
 ## 4. Third grid: structure scope (F) × geometry (A)
 
@@ -81,7 +82,8 @@ and both are empty or near-empty.
 
 ## 5. Empty cells, with verdicts
 
-Ranked by (likely value) × (we already hold a piece of it).
+Ranked by (likely value) × (we already hold a piece of it). After the §6 probes, cells 1, 3 and 4 remain open;
+2 and 5 were tested and moved to "empty for a reason".
 
 ### Worth filling
 
@@ -99,7 +101,8 @@ Ranked by (likely value) × (we already hold a piece of it).
    *Why it matters:* the retracted row of §3 has lost its implicit annealing, and SF is the principled anytime
    replacement. For scale-invariant layers the extrinsic mean followed by projection is a consistent Karcher
    surrogate, because the loss depends only on direction.
-   **Status: probe run in §6.**
+   **Status: probed in §6. Negative.** SphereSF is never better than Euclidean SF-Muon on scale-invariant layers,
+   because Euclidean SF keeps the weight-norm annealing that the sphere deletes. Moved to "empty for a reason".
 
 3. **Recurrent / weight-tied transition geometry (time-tied, not depth-tied).**
    *Empty because* SSM/RNN optimizer work either runs plain Muon (MuonSSM, Muon-meets-Mamba) or constrains the
@@ -120,7 +123,8 @@ Ranked by (likely value) × (we already hold a piece of it).
 
 5. **Secant/quadratic-model angle on retracted spectral steps (geo).** The core idea is in vSGD-fd, LQA and ADLER.
    Distance-Free Muon covers LR-free Muon in Euclidean space. What is new is only the angle-on-retracted-weights application
-   and the half-batch + common-random-numbers probe. Benchmark in §6.
+   and the half-batch + common-random-numbers probe. **Benchmark in §6: fails on the 3-layer MLP** (greedy step ×
+   momentum direction = short-horizon bias). Empty for a reason, unless the step is chosen by a multi-step rule.
 
 ### Empty for a reason
 
@@ -142,7 +146,55 @@ normalized world model, with weight-tied rollouts and regimes c ∈ {1.0, 2.5}. 
 checkpoints at 100/250/500/1000/2000 steps. Tuned families get their best grid point per regime, chosen on the
 same seeds, which is optimistic for them.
 
-RESULTS_PLACEHOLDER
+**Benchmark** (`scripts/cpu_lrfree_bench.py`, `scripts/analyze_lrfree_bench.py`; 896 runs; summary in
+`results/cpu_lrfree_bench_summary.json`). The table gives the geometric-mean test loss over 8 seeds at step 500 and at step 2000. Rows are sorted by
+anytime score (mean log loss over checkpoints).
+
+| method (best grid point) | single c=1 @500 / @2000 | single c=2.5 | MLP c=1 | MLP c=2.5 |
+|---|---|---|---|---|
+| geo (no tuning) | 5.4e-3 / 5.0e-3 | 7.7e-2 / 7.7e-2 | 2.7e-2 / **1.9e-2** | 2.6e-2 / **1.8e-2** |
+| Prodigy (no tuning) | 5.0e-3 / 5.2e-3 | 8.1e-2 / 7.9e-2 | 2.0e-2 / 3.2e-3 | 2.6e-2 / 5.2e-3 |
+| Prodigy + LDZ (knows T) | 4.9e-3 / 4.4e-3 | 1.4e-1 / 1.1e-1 | 2.0e-2 / 1.7e-3 | 2.6e-2 / 3.6e-3 |
+| SF-Muon, Euclidean (tuned γ) | 4.7e-3 / 4.4e-3 | 7.7e-2 / 7.7e-2 | 1.2e-2 / 2.5e-3 | 1.4e-2 / 3.4e-3 |
+| **SphereSF** (tuned γ) | 9.0e-3 / 7.2e-3 | 7.8e-2 / 7.7e-2 | 1.4e-2 / 6.1e-3 | 1.4e-2 / 5.4e-3 |
+| retracted Muon + LDZ (tuned, knows T) | 1.2e-2 / 4.4e-3 | 8.6e-2 / 7.7e-2 | 1.0e-2 / **8.2e-4** | 1.1e-2 / **9.3e-4** |
+| free Muon, scale-invariant (tuned lr) | 5.9e-3 / 5.0e-3 | 8.0e-2 / 7.9e-2 | 1.0e-2 / 4.0e-3 | 1.0e-2 / 3.6e-3 |
+| SF-AdamW (tuned) | 1.4e-2 / 4.4e-3 | 9.1e-2 / 7.7e-2 | 1.8e-2 / 3.7e-3 | 1.9e-2 / 6.4e-3 |
+| Adam (tuned) | 6.6e-3 / 5.2e-3 | 8.7e-2 / 8.0e-2 | 1.9e-2 / 3.5e-3 | 2.5e-2 / 5.8e-3 |
+
+LR-grid sensitivity, as the ratio of worst to best anytime loss across each family's grid: free Muon **1.02–1.19**;
+retracted Muon + LDZ 1.7–6.8; Adam 3.8–22; SF-AdamW 5.8–32; SF-Muon 9–111; SphereSF 10–76.
+Caveat: several tuned families still peak at the top edge of their grid (SF-Muon 0.3, free Muon 1.0 on
+MLP c=1, Adam 3e-2, SF-AdamW 0.1). Their numbers are therefore upper bounds, which can only widen the gaps against geo.
+
+**Verdicts from the probes**
+
+- **Geo, the LR-free × spectral × retracted cell: fails on multi-layer networks.** Paired over seeds, it wins at most 1/8
+  MLP seeds against any method (anytime and final). It finishes about 20× worse than tuned LDZ and 3–6× worse than untuned Prodigy. On the
+  single matrix it is competitive (3rd–5th anytime; tied with Prodigy+LDZ) but not dominant: Euclidean SF-Muon and free Muon beat it.
+  The mechanism was diagnosed in `scripts/cpu_geo_diag.py`:
+  - The curvature probe is accurate: ε = 1e-3 and 1e-2 agree to 0.5%.
+  - At the MLP plateau, the *Nesterov-momentum* polar direction is barely a descent direction. Along it the
+    large-batch loss rises for every step size, so θ = max(S,0)/C → 3e-4.
+  - Along the raw-gradient polar direction the 1-D minimum is near 1e-3 (per-layer S/C ≈ 3e-3). Tuned LDZ, on the same momentum direction,
+    progresses with 30× larger steps because momentum's oscillating component cancels over many steps.
+  - Dropping momentum (β = 0, 0.5) makes things worse, and multiplying θ by 4 or 16 diverges.
+
+  So the flaw is structural: a **greedy one-step line search on a momentum direction** is the short-horizon bias of
+  Wu et al. (2018), and it was invisible on the single matrix. The cell stays empty *for a reason* unless the
+  step is set by a multi-step criterion (for example, a stability bound on the momentum operator) instead of a
+  one-step minimum.
+- **SphereSF, the schedule-free × retracted cell: empty for a reason in this harness.** It is never better than Euclidean
+  SF-Muon (equal at single c=2.5; 1.6–2.4× worse at the end elsewhere). On scale-invariant layers Euclidean
+  SF keeps the implicit weight-norm annealing (‖z‖ grows), and sphere-izing it deletes that annealing, the same lesson as
+  retracting Muon. Averaging alone does not replace the norm schedule.
+- **Surprise winner for "few knobs": free (unretracted) Muon on scale-invariant layers.** It changes by at most 1.19× across a
+  10× LR grid and is top-3 anytime in every regime. The mechanism is known: auto-rate-tuning of scale-invariant
+  weights (Arora, Li & Lyu 2019; van Laarhoven 2017). With near-orthogonal steps, ‖W_t‖² ≈ ‖W₀‖² + t·lr²R², so
+  the angle lr·R/‖W_t‖ → 1/√t *independently of lr*. It loses only the end-of-run anneal (MLP: 3.6–4.0e-3 against
+  8–9e-4 for LDZ). The open, cheap question that follows is free Muon plus a *late* decay
+  (WSD-style), which would combine an LR-free body with an anneal. That is an occupied cell (WSD schedules), but a
+  practical recipe for nGPT-style nets: **don't retract during the body; retract or anneal at the end.**
 
 ---
 
@@ -154,4 +206,5 @@ MACRO 2605.04418 · SSO 2601.08393 · MCSD/SPEL 2601.21487 · Intrinsic Muon (Ne
 Manifold Muon GPT-2 2606.13276 · LoRA-Muon 2606.12921 · Mousse 2603.09697 · Distance-Free Muon 2601.19156 ·
 SF-NorMuon 2605.23061 · Riemannian averaging 1802.09128 · SF nonconvex 2607.09167 · Lau & Su 2605.18106 ·
 MuonSSM 2606.30461 · Muon-meets-Mamba 2608.03941 · ENRNN 1911.07964 · Rational Transductors 2602.07599 ·
-LQA 2004.03260 · vSGD-fd 1301.3764 · ADLER 2305.16396 · multi-horizon loss 2402.03146 · LoL-WM 2609.37644.
+LQA 2004.03260 · vSGD-fd 1301.3764 · ADLER 2305.16396 · multi-horizon loss 2402.03146 · LoL-WM 2609.37644 ·
+short-horizon bias (Wu, Ren, Liao & Grosse, ICLR 2018) · auto-rate-tuning of scale-invariant weights (Arora, Li & Lyu, ICLR 2019).
