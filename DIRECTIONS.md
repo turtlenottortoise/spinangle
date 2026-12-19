@@ -182,6 +182,34 @@ Two NEW findings (both strengthen the paper story):
 4. (Parked) full-mixture-likelihood contrastive — naive vMF-MLE failed;
    κ-from-joint is the open thread.
 
+**Prior-art update for #3 (2026-12-19) — SO(d) is NOT publishable as-is:**
+- Quessard, Barrett & Clements, NeurIPS 2020 (2002.06991): latent
+  transitions in SO(n) as products of plane rotations — our parameterization
+  family. Their flagged O(n²)-rotations bottleneck is what our k-plane,
+  state-conditioned version addresses: a narrow delta, not a new idea.
+- Zhu, Li & Zhu (Surrey/York), 2611.30064, Nov 2026: "How Latent Transition
+  Geometry Matters for Planning in World Models" — LeWM + curvature
+  (temporal-straightening) reg on TwoRoom/PushT/Reacher/Cube, 3 seeds, 5
+  solvers (CEM/iCEM/MPPI/GD/Adam). Already claims "one-step accuracy does
+  not characterize planning utility" (≈ our probes≠planning) and "excess
+  regularization hurts planning" (≈ our knee). DIRECT COMPETITOR + mandatory
+  baseline (TwoRoom 90→99, Cube 77→87 with their reg).
+- 2606.03003 (exactly equivariant SO(2)/SO(3) JEPA world models);
+  2605.26379 (LeJEPA identifiable up to rotation).
+- T3 "truths" are textbook: gradient conservation = uRNN (Arjovsky 2016);
+  angle preservation = isometry (tautology); low-rank Cayley via
+  Woodbury = Wen & Yin 2013 (A = GXᵀ − XGᵀ + SMW).
+- Own falsification: isometric transitions do NOT prevent encoder collapse
+  (rot_noreg clump .80) → the "collapse impossible" pitch is dead.
+- Toy bias: cpu_rotation_bench ground truth IS sphere rotation → rotation
+  wins by construction.
+Only distinctive testable prediction left: gradient-based planners (GD/Adam
+through T≥16 rollouts) should benefit from the rotation core's gradient
+conservation, where gated/tangent gradients die. Required to publish: beat
+official LeWM AND the 2611.30064 curvature baseline at matched compute, ≥2
+envs × 3 seeds, with the gain concentrated in gradient-based long-horizon
+planning.
+
 ## B4. Tokenizer / VQ-codebook finding (`scripts/cpu_vq_codebook_bench.py`)
 
 Spherical VQ autoencoder, K=256 codes on S^15, 96 true data modes. Two regimes
